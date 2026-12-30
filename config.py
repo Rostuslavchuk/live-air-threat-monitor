@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     POSTGRES_USR: str
     POSTGRES_PWD: str
     POSTGRES_DB: str
+
     POSTGRES_CONNECTION_SYNC: str
     POSTGRES_CONNECTION_ASYNC: str
 
