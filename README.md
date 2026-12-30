@@ -37,6 +37,13 @@ while true; do
 done
 ```
 
+### 4. Preview
+
+![Live Air Threat Monitor](images/Screenshot%202026-12-30%20at%2016.53.26.png)
+
+![Live Air Threat Monitor](images/Screenshot%202026-12-30%20at%2017.14.06.png)
+
+
 Press `Ctrl+C` to stop monitoring.
 
 ## Tech Stack
