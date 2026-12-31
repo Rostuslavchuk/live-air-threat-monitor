@@ -1,22 +1,14 @@
 from celery_app import celery
 from celery.exceptions import Reject
-from pydantic import ConfigDict, Field, BaseModel
 
 from database import SessionLocal
 from models import NewsData
 from sqlalchemy.dialects.postgresql import insert
 
+import json
+from redis_manager import redis_client
 
-class ChanelMessage(BaseModel):
-    model_config = ConfigDict(populate_by_name=True)
-    unique_key: str
-    regions: list[str]
-    notification_types: list[str] = Field(validation_alias="notificationTypes")
-    message: str = Field(alias="textPlain")
-
-
-def parse_message(data: dict) -> ChanelMessage:
-    return ChanelMessage.model_validate(data)
+from schemas import parse_message, ChanelMessage
 
 
 def save_message(data: dict):
@@ -27,10 +19,14 @@ def save_message(data: dict):
             insert(NewsData)
             .values(**processed_data)
             .on_conflict_do_nothing(index_elements=["unique_key"])
+            .returning(NewsData.id)
         )
 
-        db.execute(stmt)
+        news_id = db.execute(stmt).scalar_one_or_none()
         db.commit()
+
+        if news_id is not None:
+            redis_client.publish("news", json.dumps(processed_data))
 
 
 @celery.task(

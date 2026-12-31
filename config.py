@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     POSTGRES_CONNECTION_SYNC: str
     POSTGRES_CONNECTION_ASYNC: str
 
+    REDIS_CONNECTION: str
+
     model_config = SettingsConfigDict(env_file=".env")
 
 

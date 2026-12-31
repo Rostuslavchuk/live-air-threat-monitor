@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Live News Monitor</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 30px;
+        background: #0b0e14;
+        color: #e5e7eb;
+        font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+
+      .container {
+        max-width: 1000px;
+        margin: auto;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 30px;
+        flex-wrap: wrap;
+        gap: 15px;
+      }
+
+      h1 {
+        font-size: 26px;
+        margin: 0;
+      }
+
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 14px;
+        border-radius: 8px;
+        background: #181e29;
+        font-size: 13px;
+      }
+
+      .dot {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #ef4444;
+      }
+
+      .connected .dot {
+        background: #22c55e;
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 15px;
+        margin-bottom: 25px;
+      }
+
+      .stat {
+        background: #141a24;
+        border: 1px solid #252d3b;
+        border-radius: 12px;
+        padding: 20px;
+      }
+
+      .stat-label {
+        color: #8993a4;
+        font-size: 13px;
+      }
+
+      .stat-value {
+        font-size: 25px;
+        font-weight: 700;
+        margin-top: 10px;
+      }
+
+      h2 {
+        font-size: 17px;
+        margin-bottom: 15px;
+      }
+
+      #news {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+
+      .news-card {
+        background: #141a24;
+        border: 1px solid #252d3b;
+        border-radius: 12px;
+        padding: 18px;
+        animation: appear 0.25s ease;
+      }
+
+      @keyframes appear {
+        from {
+          opacity: 0;
+          transform: translateY(-8px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .meta {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+        align-items: center;
+      }
+
+      .tag {
+        background: #222c3d;
+        color: #93c5fd;
+        padding: 5px 9px;
+        border-radius: 6px;
+        font-size: 12px;
+      }
+
+      .id {
+        color: #697386;
+        font-size: 12px;
+        margin-left: auto;
+      }
+
+      .message {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        line-height: 1.65;
+        font-size: 14px;
+      }
+
+      .empty {
+        color: #8993a4;
+        text-align: center;
+        padding: 40px;
+      }
+
+      @media (max-width: 600px) {
+        body {
+          padding: 15px;
+        }
+        .stats {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <header>
+        <h1>⚡ Live News Monitor</h1>
+
+        <div class="status" id="status">
+          <span class="dot"></span>
+          <span id="statusText">Connecting...</span>
+        </div>
+      </header>
+
+      <section class="stats">
+        <div class="stat">
+          <div class="stat-label">Total news</div>
+          <div class="stat-value" id="totalNews">0</div>
+        </div>
+
+        <div class="stat">
+          <div class="stat-label">WebSocket</div>
+          <div class="stat-value" id="wsStatus">Offline</div>
+        </div>
+
+        <div class="stat">
+          <div class="stat-label">Last update</div>
+          <div class="stat-value" id="lastUpdate">--:--:--</div>
+        </div>
+      </section>
+
+      <h2>News stream</h2>
+
+      <div id="news">
+        <div class="empty">Loading news...</div>
+      </div>
+    </div>
+
+    <script>
+      const API_URL = `${window.location.origin}/all/news`;
+
+      const WS_URL = `${window.location.protocol === "https:" ? "wss:" : "ws:"}//${window.location.host}/ws/news`;
+
+      const newsContainer = document.getElementById("news");
+      const statusElement = document.getElementById("status");
+
+      let newsCount = 0;
+      let reconnectDelay = 1000;
+      let socket;
+
+      function updateTime() {
+        document.getElementById("lastUpdate").textContent =
+          new Date().toLocaleTimeString("uk-UA");
+      }
+
+      function setStatus(connected) {
+        statusElement.classList.toggle("connected", connected);
+
+        document.getElementById("statusText").textContent = connected
+          ? "Connected"
+          : "Disconnected";
+
+        document.getElementById("wsStatus").textContent = connected
+          ? "Online"
+          : "Offline";
+      }
+
+      function addNews(news) {
+        if (newsCount === 0) {
+          newsContainer.innerHTML = "";
+        }
+
+        const card = document.createElement("article");
+        card.className = "news-card";
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+
+        const regions = news.regions || [];
+        const types = news.notification_types || [];
+
+        [...regions, ...types].forEach((value) => {
+          const tag = document.createElement("span");
+          tag.className = "tag";
+          tag.textContent = value;
+          meta.appendChild(tag);
+        });
+
+        const id = document.createElement("span");
+        id.className = "id";
+        id.textContent = news.id != null ? `#${news.id}` : "LIVE";
+
+        meta.appendChild(id);
+
+        const message = document.createElement("div");
+        message.className = "message";
+        message.textContent = news.message || "(Empty message)";
+
+        card.append(meta, message);
+
+        newsContainer.prepend(card);
+
+        newsCount++;
+
+        document.getElementById("totalNews").textContent = newsCount;
+
+        updateTime();
+
+        if (newsCount > 200) {
+          newsContainer.lastElementChild.remove();
+          newsCount--;
+        }
+      }
+
+      async function loadNews() {
+        const response = await fetch(API_URL);
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const news = await response.json();
+
+        newsContainer.innerHTML = "";
+        newsCount = 0;
+
+        news.forEach(addNews);
+      }
+
+      function connectWebSocket() {
+        socket = new WebSocket(WS_URL);
+
+        socket.onopen = () => {
+          console.log("WebSocket connected");
+          setStatus(true);
+          reconnectDelay = 1000;
+        };
+
+        socket.onmessage = (event) => {
+          try {
+            const news = JSON.parse(event.data);
+            console.log("New message:", news);
+            addNews(news);
+          } catch (error) {
+            console.error("Invalid WebSocket message:", error);
+          }
+        };
+
+        socket.onclose = () => {
+          setStatus(false);
+
+          setTimeout(connectWebSocket, reconnectDelay);
+
+          reconnectDelay = Math.min(reconnectDelay * 2, 15000);
+        };
+
+        socket.onerror = (error) => {
+          console.error("WebSocket error:", error);
+          socket.close();
+        };
+      }
+
+      async function startMonitor() {
+        try {
+          await loadNews();
+          console.log("News loaded successfully");
+        } catch (error) {
+          console.error("Failed to load news:", error);
+          newsContainer.innerHTML =
+            '<div class="empty">Failed to load news. Check API connection.</div>';
+        }
+
+        connectWebSocket();
+      }
+
+      startMonitor();
+    </script>
+  </body>
+</html>

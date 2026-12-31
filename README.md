@@ -43,7 +43,6 @@ done
 
 ![Live Air Threat Monitor](images/Screenshot%202026-12-30%20at%2017.14.06.png)
 
-
 Press `Ctrl+C` to stop monitoring.
 
 ## Tech Stack
